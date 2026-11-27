@@ -1,0 +1,26 @@
+```kusto
+// Detection ID: ENTRA-004
+// Name: Privileged Role Assignment
+// Data Source: AuditLogs
+// Severity: High
+// MITRE ATT&CK: T1098.003 - Additional Cloud Roles
+//
+// Description:
+// Detects successful additions of eligible or active members to Entra ID roles.
+//
+// Limitations:
+// Actor attribution may be empty for PIM-generated events.
+// TargetResources[0] assumes the first target is the user, which is not
+// guaranteed across all PIM event types.
+
+AuditLogs
+| where Category == "RoleManagement"
+| where Result =~ "success"
+| where OperationName in~ ("Add eligible member to role", "Add member to role")
+| extend ActorUPN = tostring(InitiatedBy.user.userPrincipalName)
+| extend ActorIP = tostring(InitiatedBy.user.ipAddress)
+| extend TargetUPN = tostring(TargetResources[0].userPrincipalName)
+| extend RoleName = trim('"', tostring(TargetResources[0].modifiedProperties[1].newValue))
+| where isnotempty(TargetUPN)
+| summarize TimeGenerated = max(TimeGenerated) by OperationName, ActorUPN, ActorIP, TargetUPN, RoleName, CorrelationId
+```

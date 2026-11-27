@@ -1,0 +1,43 @@
+```kusto
+// Detection ID: ENTRA-005
+// Name: User Account Creation
+// Data Source: AuditLogs
+// Severity: Medium
+// MITRE ATT&CK: T1136.003 - Cloud Account
+//
+// Description:
+// Detects successful creation of user accounts in Microsoft Entra ID.
+//
+// Limitations:
+// Actor attribution depends on the information available in InitiatedBy.
+// The query uses a 30-minute lookback window.
+
+AuditLogs
+| where TimeGenerated > ago(30m)
+| where Category =~ "UserManagement"
+| where OperationName =~ "Add user"
+| where Result =~ "success"
+| extend ActorUPN = tostring(InitiatedBy.user.userPrincipalName)
+| extend ActorObjectId = tostring(InitiatedBy.user.id)
+| extend ActorApp = tostring(InitiatedBy.app.displayName)
+| extend Actor = coalesce(ActorUPN, ActorApp)
+| mv-expand Target = TargetResources
+| where tostring(Target.type) == "User"
+| extend TargetUPN = tostring(Target.userPrincipalName)
+| extend TargetName = tostring(Target.displayName)
+| extend TargetObjectId = tostring(Target.id)
+| where isnotempty(TargetUPN)
+| project
+    TimeGenerated,
+    OperationName,
+    Result,
+    Actor,
+    ActorUPN,
+    ActorObjectId,
+    ActorApp,
+    TargetName,
+    TargetUPN,
+    TargetObjectId,
+    CorrelationId
+| order by TimeGenerated desc
+```
