@@ -1,0 +1,75 @@
+
+// ============================================================
+// Detection ID: CLOUD-003
+// Detection Name: Azure RBAC Role Assignment Changes
+// Data Source: AzureActivity
+// Severity: Medium
+//
+// MITRE ATT&CK:
+// Tactic: Privilege Escalation
+// Technique: T1098 - Account Manipulation
+// Sub-technique: T1098.003 - Additional Cloud Roles
+//
+// Description:
+// Detects successful Azure RBAC role assignment creation
+// and deletion operations within RG-CLOUD-SOC-LAB.
+//
+// Detection Logic:
+// - Monitors Azure Activity Logs from the last 10 minutes.
+// - Filters events from the specified resource group.
+// - Identifies role assignment WRITE and DELETE operations.
+// - Extracts principal, role definition, assignment scope,
+//   and assignment metadata from the event Properties.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+// Microsoft Sentinel incident ID: 6.
+//
+// Known Limitations:
+// - Monitors only the specified resource group.
+// - Depends on the availability and structure of responseBody
+//   within the event Properties field.
+// - Detects successful operations only.
+// ============================================================
+
+AzureActivity
+| where TimeGenerated > ago(10m)
+| where ResourceGroup =~ "RG-CLOUD-SOC-LAB"
+| where OperationNameValue in~ (
+    "MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE",
+    "MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/DELETE"
+)
+| where ActivityStatusValue =~ "Success"
+| extend P = parse_json(Properties)
+| extend RBAC = parse_json(tostring(P.responseBody))
+| extend A = RBAC.properties
+| extend
+    TargetPrincipalId = tostring(A.principalId),
+    TargetPrincipalType = tostring(A.principalType),
+    RoleDefinitionId = tostring(A.roleDefinitionId),
+    AssignmentScope = tostring(A.scope),
+    AssignmentCreatedBy = tostring(A.createdBy),
+    AssignmentUpdatedBy = tostring(A.updatedBy),
+    AssignmentCreatedOn = todatetime(A.createdOn),
+    AssignmentUpdatedOn = todatetime(A.updatedOn),
+    EventDataId = tostring(P.eventDataId)
+| project
+    TimeGenerated,
+    Caller,
+    CallerIpAddress,
+    OperationNameValue,
+    ActivityStatusValue,
+    ActivitySubstatusValue,
+    TargetPrincipalId,
+    TargetPrincipalType,
+    RoleDefinitionId,
+    AssignmentScope,
+    AssignmentCreatedBy,
+    AssignmentUpdatedBy,
+    AssignmentCreatedOn,
+    AssignmentUpdatedOn,
+    ResourceGroup,
+    _ResourceId,
+    EventDataId,
+    CorrelationId
+| order by TimeGenerated desc

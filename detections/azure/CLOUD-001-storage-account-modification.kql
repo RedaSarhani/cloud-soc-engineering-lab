@@ -1,0 +1,42 @@
+
+// ============================================================
+// Detection ID: CLOUD-001
+// Detection Name: Azure Storage Account Modification
+// Data Source: AzureActivity
+// Severity: Medium
+// MITRE ATT&CK: Cloud Infrastructure Modification
+//
+// Description:
+// Detects successful write operations affecting the
+// cloudsoctest001 Azure Storage Account.
+//
+// Detection Logic:
+// - Monitors Azure Activity Logs from the last 5 minutes.
+// - Identifies Storage Account WRITE operations.
+// - Filters successful operations only.
+// - Restricts detection to the specified storage account.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+// A Microsoft Sentinel incident was generated.
+//
+// Known Limitations:
+// - Monitors only the specified storage account.
+// - Detects successful WRITE operations, not failed attempts.
+// - Uses a 5-minute lookback window.
+// ============================================================
+
+AzureActivity
+| where TimeGenerated > ago(5m)
+| where OperationNameValue =~ "MICROSOFT.STORAGE/STORAGEACCOUNTS/WRITE"
+| where ActivityStatusValue =~ "Success"
+| where _ResourceId contains "cloudsoctest001"
+| project
+    TimeGenerated,
+    OperationNameValue,
+    ActivityStatusValue,
+    Caller,
+    CallerIpAddress,
+    ResourceGroup,
+    _ResourceId,
+    CorrelationId

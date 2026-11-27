@@ -1,0 +1,75 @@
+
+// ============================================================
+// Detection ID: CLOUD-004
+// Detection Name: Azure Network Access Configuration Changes
+// Data Source: AzureActivity
+// Severity: Medium
+//
+// MITRE ATT&CK:
+// Tactic: Defense Evasion
+// Technique: T1562 - Impair Defenses
+// Sub-technique: T1562.007 - Disable or Modify Cloud Firewall
+//
+// Description:
+// Detects changes to Azure Storage Account network access
+// configurations within RG-CLOUD-SOC-LAB.
+//
+// Detection Logic:
+// - Monitors successful Storage Account WRITE operations.
+// - Extracts network ACL and public access properties.
+// - Compares current configuration with the previous event
+//   for the same resource.
+// - Detects changes to network bypass, public network access,
+//   and default network ACL action.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+// Microsoft Sentinel incident ID: 8.
+//
+// Known Limitations:
+// - Monitors only the specified resource group.
+// - Requires responseBody configuration properties.
+// - Uses a 30-day lookback window.
+// - Compares consecutive events returned by the query;
+//   it does not independently retrieve the resource's live state.
+// ============================================================
+
+AzureActivity
+| where TimeGenerated > ago(30d)
+| where ResourceGroup =~ "RG-CLOUD-SOC-LAB"
+| where OperationNameValue =~ "MICROSOFT.STORAGE/STORAGEACCOUNTS/WRITE"
+| where ActivityStatusValue =~ "Success"
+| extend P = parse_json(Properties)
+| extend Response = parse_json(tostring(P.responseBody))
+| extend Config = Response.properties
+| extend ACL = Config.networkAcls
+| extend
+    ResourceId = tostring(Response.id),
+    PublicNetworkAccess = tostring(Config.publicNetworkAccess),
+    DefaultAction = tostring(ACL.defaultAction),
+    NetworkBypass = tostring(ACL.bypass)
+| where isnotempty(ResourceId)
+| sort by ResourceId asc, TimeGenerated asc
+| serialize
+| extend
+    PreviousResourceId = prev(ResourceId),
+    PreviousBypass = prev(NetworkBypass),
+    PreviousPublicAccess = prev(PublicNetworkAccess),
+    PreviousDefaultAction = prev(DefaultAction)
+| where ResourceId == PreviousResourceId
+| where NetworkBypass != PreviousBypass
+    or PublicNetworkAccess != PreviousPublicAccess
+    or DefaultAction != PreviousDefaultAction
+| project
+    TimeGenerated,
+    Caller,
+    CallerIpAddress,
+    ResourceId,
+    PreviousBypass,
+    NetworkBypass,
+    PreviousPublicAccess,
+    PublicNetworkAccess,
+    PreviousDefaultAction,
+    DefaultAction,
+    CorrelationId
+| order by TimeGenerated desc

@@ -1,0 +1,42 @@
+
+// ============================================================
+// Detection ID: CLOUD-002
+// Detection Name: Successful Azure Resource Deletion
+// Data Source: AzureActivity
+// Severity: High
+// MITRE ATT&CK: T1485 - Data Destruction
+//
+// Description:
+// Detects successful Azure resource deletion operations
+// within the RG-CLOUD-SOC-LAB resource group.
+//
+// Detection Logic:
+// - Monitors Azure Activity Logs from the last 5 minutes.
+// - Filters activities within the specified resource group.
+// - Identifies operations containing "/DELETE".
+// - Includes successful deletion events only.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+// Microsoft Sentinel incident ID: 3.
+//
+// Known Limitations:
+// - Monitors only the specified resource group.
+// - Detects successful deletion operations, not failed attempts.
+// - Uses a 5-minute lookback window.
+// ============================================================
+
+AzureActivity
+| where TimeGenerated > ago(5m)
+| where ResourceGroup =~ "RG-CLOUD-SOC-LAB"
+| where OperationNameValue contains "/DELETE"
+| where ActivityStatusValue =~ "Success"
+| project
+    TimeGenerated,
+    Caller,
+    CallerIpAddress,
+    OperationNameValue,
+    ActivityStatusValue,
+    ResourceGroup,
+    _ResourceId,
+    CorrelationId
