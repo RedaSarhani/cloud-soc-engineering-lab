@@ -1,16 +1,36 @@
-```kusto
+
+// ============================================================
 // Detection ID: ENTRA-005
-// Name: User Account Creation
+// Detection Name: User Account Creation
 // Data Source: AuditLogs
 // Severity: Medium
-// MITRE ATT&CK: T1136.003 - Cloud Account
+//
+// MITRE ATT&CK:
+// Tactic: Persistence
+// Technique: T1136 - Create Account
+// Sub-technique: T1136.003 - Cloud Account
 //
 // Description:
-// Detects successful creation of user accounts in Microsoft Entra ID.
+// Detects successful creation of Microsoft Entra ID user accounts.
 //
-// Limitations:
-// Actor attribution depends on the information available in InitiatedBy.
-// The query uses a 30-minute lookback window.
+// Detection Logic:
+// - Monitors audit events from the last 30 minutes.
+// - Filters UserManagement events.
+// - Identifies successful "Add user" operations.
+// - Extracts initiating user or application information.
+// - Expands TargetResources to identify the created user.
+// - Returns account identity, object ID, actor, and correlation ID.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+// Microsoft Sentinel incident ID: 35.
+// Test account: SOC Test User 005.
+//
+// Known Limitations:
+// - Detects successful "Add user" operations only.
+// - Actor attribution depends on the available InitiatedBy fields.
+// - Uses a 30-minute lookback window.
+// ============================================================
 
 AuditLogs
 | where TimeGenerated > ago(30m)
@@ -40,4 +60,3 @@ AuditLogs
     TargetObjectId,
     CorrelationId
 | order by TimeGenerated desc
-```

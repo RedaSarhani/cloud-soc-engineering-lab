@@ -1,0 +1,76 @@
+
+// ============================================================
+// Detection ID: ENTRA-003
+// Detection Name: Successful Sign-in After Multiple Failures
+// Data Source: SigninLogs
+// Severity: High
+//
+// MITRE ATT&CK:
+// Tactic: Credential Access
+// Technique: T1110 - Brute Force
+// Sub-technique: T1110.001 - Password Guessing
+//
+// Description:
+// Detects successful authentication following repeated
+// failed sign-in attempts against the same account.
+//
+// Detection Logic:
+// - Analyzes sign-in events from the last 60 minutes.
+// - Identifies failed attempts with ResultType 50126.
+// - Aggregates failures by user principal name.
+// - Identifies successful sign-ins with ResultType 0.
+// - Correlates failures and successful sign-ins by account.
+// - Requires at least 5 failures.
+// - Requires successful authentication after the last failure,
+//   within a maximum interval of 30 minutes.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+// The test involved multiple failed attempts followed by
+// a successful Azure Portal sign-in.
+//
+// Known Limitations:
+// - Aggregates failures across the entire 60-minute window.
+// - Does not strictly correlate each successful sign-in with
+//   a specific preceding sequence of failures.
+// - Failure IP addresses are collected as a set and are not
+//   individually correlated with the successful sign-in IP.
+// ============================================================
+
+let FailedAttempts = SigninLogs
+| where TimeGenerated > ago(60m)
+| where ResultType == "50126"
+| where isnotempty(UserPrincipalName)
+| summarize
+    FailedCount = count(),
+    FirstFailure = min(TimeGenerated),
+    LastFailure = max(TimeGenerated),
+    FailureIPs = make_set(IPAddress)
+    by UserPrincipalName;
+let SuccessfulSignins = SigninLogs
+| where TimeGenerated > ago(60m)
+| where ResultType == "0"
+| where isnotempty(UserPrincipalName)
+| project
+    UserPrincipalName,
+    SuccessTime = TimeGenerated,
+    SuccessIP = IPAddress,
+    AppDisplayName;
+FailedAttempts
+| join kind=inner SuccessfulSignins on UserPrincipalName
+| where FailedCount >= 5
+| where SuccessTime > LastFailure
+| where SuccessTime <= LastFailure + 30m
+| extend AccountName = tostring(split(UserPrincipalName, "@")[0])
+| extend AccountUPNSuffix = tostring(split(UserPrincipalName, "@")[1])
+| project
+    UserPrincipalName,
+    AccountName,
+    AccountUPNSuffix,
+    FailedCount,
+    FirstFailure,
+    LastFailure,
+    SuccessTime,
+    FailureIPs,
+    SuccessIP,
+    AppDisplayName

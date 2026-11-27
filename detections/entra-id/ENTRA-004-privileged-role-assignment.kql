@@ -1,17 +1,38 @@
-```kusto
+
+// ============================================================
 // Detection ID: ENTRA-004
-// Name: Privileged Role Assignment
+// Detection Name: Privileged Role Assignment
 // Data Source: AuditLogs
 // Severity: High
-// MITRE ATT&CK: T1098.003 - Additional Cloud Roles
+//
+// MITRE ATT&CK:
+// Tactic: Privilege Escalation
+// Technique: T1098 - Account Manipulation
+// Sub-technique: T1098.003 - Additional Cloud Roles
 //
 // Description:
-// Detects successful additions of eligible or active members to Entra ID roles.
+// Detects successful additions of eligible or active members
+// to Microsoft Entra ID roles.
 //
-// Limitations:
-// Actor attribution may be empty for PIM-generated events.
-// TargetResources[0] assumes the first target is the user, which is not
-// guaranteed across all PIM event types.
+// Detection Logic:
+// - Filters RoleManagement audit events.
+// - Identifies successful role assignment operations.
+// - Monitors eligible and active role member additions.
+// - Extracts actor identity, actor IP, target account,
+//   and role name where available.
+// - Groups matching events by operation and correlation ID.
+//
+// Validation:
+// Successfully triggered during controlled PIM testing.
+// A Microsoft Sentinel incident was generated.
+//
+// Known Limitations:
+// - Actor information may be incomplete in PIM-generated events.
+// - TargetResources[0] assumes the first target is the user.
+//   This structure is not guaranteed across all event types.
+// - The query does not include a TimeGenerated filter;
+//   the analytics rule's configured lookback period applies.
+// ============================================================
 
 AuditLogs
 | where Category == "RoleManagement"
@@ -23,4 +44,3 @@ AuditLogs
 | extend RoleName = trim('"', tostring(TargetResources[0].modifiedProperties[1].newValue))
 | where isnotempty(TargetUPN)
 | summarize TimeGenerated = max(TimeGenerated) by OperationName, ActorUPN, ActorIP, TargetUPN, RoleName, CorrelationId
-```

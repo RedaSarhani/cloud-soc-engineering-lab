@@ -1,0 +1,46 @@
+
+// ============================================================
+// Detection ID: ENTRA-001
+// Detection Name: Multiple Failed Sign-in Attempts
+// Data Source: SigninLogs
+// Severity: Medium
+//
+// MITRE ATT&CK:
+// Tactic: Credential Access
+// Technique: T1110 - Brute Force
+//
+// Description:
+// Detects repeated failed sign-in attempts against individual
+// Microsoft Entra ID accounts from a common source IP address.
+//
+// Detection Logic:
+// - Monitors sign-in events from the last 10 minutes.
+// - Filters ResultType 50126 (invalid username or password).
+// - Excludes events without a user principal name or IP address.
+// - Extracts account name and UPN suffix.
+// - Groups events by account and source IP.
+// - Generates a detection when at least 5 failures occur.
+//
+// Validation:
+// Successfully triggered during controlled security testing.
+//
+// Known Limitations:
+// - Detects ResultType 50126 only.
+// - Groups failures by account and source IP.
+// - Does not independently establish malicious intent.
+// ============================================================
+
+SigninLogs
+| where TimeGenerated > ago(10m)
+| where ResultType == "50126"
+| where isnotempty(UserPrincipalName)
+| where isnotempty(IPAddress)
+| extend AccountName = tostring(split(UserPrincipalName, "@")[0])
+| extend AccountUPNSuffix = tostring(split(UserPrincipalName, "@")[1])
+| summarize
+    FailedAttempts = count(),
+    FirstAttempt = min(TimeGenerated),
+    LastAttempt = max(TimeGenerated),
+    FailureReasons = make_set(ResultDescription)
+    by UserPrincipalName, IPAddress, AccountName, AccountUPNSuffix
+| where FailedAttempts >= 5
