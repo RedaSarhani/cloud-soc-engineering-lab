@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # SOC Lab Architecture
 
 ## 1. Overview
@@ -133,5 +132,3 @@ The following components were not implemented as part of this project stage:
 - Hybrid Active Directory log collection.
 - Endpoint Detection and Response workflows.
 
-These components were outside the final implemented scope.
->>>>>>> 61ecb1dd770d4bb116381cc2eb3aa085b9cc6aec
